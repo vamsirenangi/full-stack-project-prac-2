@@ -54,6 +54,25 @@ def test_search_and_filter(client,headers):
     assert data["total"]==1 and "VPN" in data["items"][0]["title"]
 
 
+@pytest.mark.parametrize("role,expected_total", [("agent", 6), ("requester", 3)])
+def test_filtered_pagination(client, headers, role, expected_total):
+    params = {"search": "investigate", "status": "open"}
+    url = P + "/tickets"
+    response = client.get(url, headers=headers[role], params=params)
+    assert response.status_code == 200
+    first = response.json()
+    assert first["page"] == 1 and first["total"] == expected_total
+    assert len(first["items"]) == expected_total
+
+    for page, offset in enumerate(range(0, expected_total, 2), start=1):
+        response = client.get(url, headers=headers[role],
+                              params={**params, "page": page, "page_size": 2})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == expected_total and data["page"] == page
+        assert data["items"] == first["items"][offset:offset + 2]
+
+
 def test_other_user_hidden(client,headers):
     ticket=client.get(P+"/tickets",headers=headers["other"]).json()["items"][0]
     for suffix in ("","/comments"):
